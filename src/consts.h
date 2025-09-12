@@ -23,6 +23,7 @@ namespace consts{
     constexpr double default_bullet_drag = 0.31;
     constexpr double default_bullet_damage = 100;
     constexpr double default_bullet_max_energy = 0.5 * default_bullet_mass * default_bullet_velocity*default_bullet_velocity;
+    constexpr double default_bullet_refarea = 0.02544690049;
 
     // HE M-44
     constexpr double mortar_bullet_velocity = 331; // m/s
@@ -32,16 +33,19 @@ namespace consts{
     constexpr double mortar_bullet_exp_radius = 15;
     constexpr double mortar_bullet_shrapnel_damage = 50;
     constexpr double mortar_bullet_shrapnel_radius = 50;
+    constexpr double mortar_bullet_refarea = 0.04523893421;
 
     // BM-13       0.05473911039
     constexpr double rocket_bullet_velocity = 70; // m/s
     constexpr double rocket_bullet_mass = 42;  // kg
     constexpr double rocket_bullet_drag = 0.2;
     constexpr double rocket_bullet_rocket_thrust = 2833.085;
+    constexpr double rocket_bullet_fuel_amount = 30; // sec
     constexpr double rocket_bullet_exp_damage = 25;
     constexpr double rocket_bullet_exp_radius = 10;
     constexpr double rocket_bullet_shrapnel_damage = 50;
     constexpr double rocket_bullet_shrapnel_radius = 100;
+    constexpr double rocket_bullet_refarea = 0.05473911039;
 
 }
 

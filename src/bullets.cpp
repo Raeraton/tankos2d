@@ -1,4 +1,4 @@
-#include "bullets.h"
+#include "objects.h"
 #include "consts.h"
 #include "formulas.h"
 #include "ui.hpp"
@@ -8,52 +8,8 @@
 #include <fstream>
 
 
-struct Vector2{
-    double x;
-    double y;
 
-    void add_angle( double dir, double len ){
-        x += len * cos( dir );
-        y += len * sin( dir );
-    }
-
-    Vector2& operator+=( const Vector2& oth ){
-        x += oth.x;
-        y += oth.y;
-
-        return *this;
-    }
-
-    Vector2 operator+( Vector2 oth ){
-        oth += *this;
-        return oth;
-    }
-
-    Vector2& operator*=( double lambda ){
-        x *= lambda;
-        y *= lambda;
-
-        return *this;
-    }
-
-    Vector2 operator*( double lambda ){
-        Vector2 o = *this;
-        o.x *= lambda;
-        o.y *= lambda;
-
-        return o;
-    }
-
-    static double distance( const Vector2& v1, const Vector2& v2 ){
-        auto dx = v1.x - v2.x;
-        auto dy = v1.y - v2.y;
-        return sqrt( dx*dx + dy*dy );
-    }
-
-};
-
-
-void move_bullet( Vector2& pos, Vector2& velocity, double delta_time, double mass, double drag_c, double reference_area ){
+void move_bullet( game::Vector2& pos, game::Vector2& velocity, double delta_time, double mass, double drag_c, double reference_area ){
     // update pos
     pos += velocity * delta_time;
     
@@ -63,7 +19,7 @@ void move_bullet( Vector2& pos, Vector2& velocity, double delta_time, double mas
     double vel = sqrt( velocity.x*velocity.x + velocity.y*velocity.y );
 
     double drag_vel = drag_force( pos.y, drag_c, reference_area, vel ) / mass * delta_time;
-    Vector2 temp = velocity;
+    game::Vector2 temp = velocity;
     temp *= -1.0/vel;
     temp *= drag_vel;
 
@@ -71,7 +27,7 @@ void move_bullet( Vector2& pos, Vector2& velocity, double delta_time, double mas
     
 }
 
-void move_rocket( Vector2& pos, Vector2& velocity, double delta_time, double mass, double drag_c, double reference_area, double thrust ){
+void move_rocket( game::Vector2& pos, game::Vector2& velocity, double delta_time, double mass, double drag_c, double reference_area, double thrust ){
     // update pos
     pos += velocity * delta_time;
     
@@ -82,7 +38,7 @@ void move_rocket( Vector2& pos, Vector2& velocity, double delta_time, double mas
     double vel = sqrt( velocity.x*velocity.x + velocity.y*velocity.y );
 
     double rocket_asc = thrust / mass * delta_time;
-    Vector2 temp = velocity;
+    game::Vector2 temp = velocity;
     temp *= 1.0/vel;
     velocity += temp * rocket_asc;
 
@@ -95,25 +51,17 @@ void move_rocket( Vector2& pos, Vector2& velocity, double delta_time, double mas
 }
 
 
-namespace game::bullets{
 
 
-    Bullet get_bullet( int weapon_type ){
-
-        if( weapon_type == 0 ) return default_bullet;
-        if( weapon_type == 1 ) return mortar_bullet;
-        if( weapon_type == 2 ) return rocket_bullet;
-
-        return nullptr;
-
-    }
 
 
-    /// graph
-    size_t bc = 1;
 
-    int default_bullet( Tank& shooter, Tank& other ){
-        Vector2 pos{ .x=shooter.pos, .y=0 };
+namespace game{
+
+
+    
+    int default_bullet( game::Tank& shooter, game::Tank& other, Vector2& pos ){
+        pos = { .x=shooter.pos, .y=0 };
         pos.add_angle( shooter.dir, consts::tank_radius + 0.1 );
         Vector2 vel{ 0 };
         vel.add_angle( shooter.dir, consts::default_bullet_velocity );
@@ -128,7 +76,7 @@ namespace game::bullets{
                 tp = now;
             }
 
-            move_bullet( pos, vel, delta_time, consts::default_bullet_mass, consts::default_bullet_drag, 0.02544690049 );
+            move_bullet( pos, vel, delta_time, consts::default_bullet_mass, consts::default_bullet_drag, consts::default_bullet_refarea );
 
             last_time_printed += delta_time;
             if( last_time_printed >= consts::print_delay ){
@@ -161,8 +109,8 @@ namespace game::bullets{
 
     }
 
-    int mortar_bullet( Tank& shooter, Tank& other ){
-        Vector2 pos{ .x=shooter.pos, .y=0 };
+    int mortar_bullet( game::Tank& shooter, game::Tank& other, Vector2& pos ){
+        pos = { .x=shooter.pos, .y=0 };
         pos.add_angle( shooter.dir, consts::tank_radius + 0.1 );
         Vector2 vel{ 0 };
         vel.add_angle( shooter.dir, consts::mortar_bullet_velocity );
@@ -177,7 +125,7 @@ namespace game::bullets{
                 tp = now;
             }
 
-            move_bullet( pos, vel, delta_time, consts::mortar_bullet_mass, consts::mortar_bullet_drag, 0.04523893421 );
+            move_bullet( pos, vel, delta_time, consts::mortar_bullet_mass, consts::mortar_bullet_drag, consts::mortar_bullet_refarea );
 
             last_time_printed += delta_time;
             if( last_time_printed >= consts::print_delay ){
@@ -225,8 +173,8 @@ namespace game::bullets{
 
     }
     
-    int rocket_bullet( Tank& shooter, Tank& other ){
-        Vector2 pos{ .x=shooter.pos, .y=0 };
+    int rocket_bullet( game::Tank& shooter, game::Tank& other, Vector2& pos ){
+        pos = { .x=shooter.pos, .y=0 };
         pos.add_angle( shooter.dir, consts::tank_radius + 0.1 );
         Vector2 vel{ 0 };
         vel.add_angle( shooter.dir, consts::rocket_bullet_velocity );
@@ -234,6 +182,7 @@ namespace game::bullets{
 
         auto tp = std::chrono::high_resolution_clock::now();
         double last_time_printed = 0;
+        double fuel_left = consts::rocket_bullet_fuel_amount;
         while( pos.y>0 ){
             double delta_time;{
                 auto now = std::chrono::high_resolution_clock::now();
@@ -241,13 +190,17 @@ namespace game::bullets{
                 tp = now;
             }
 
-            move_rocket( pos, vel, delta_time, consts::rocket_bullet_mass, consts::rocket_bullet_drag, 0.04523893421, consts::rocket_bullet_rocket_thrust );
+
+            double thrust = (fuel_left > 0) ? consts::rocket_bullet_rocket_thrust : 0.0;
+            move_rocket( pos, vel, delta_time, consts::rocket_bullet_mass, consts::rocket_bullet_drag, consts::rocket_bullet_refarea, thrust );
 
             last_time_printed += delta_time;
             if( last_time_printed >= consts::print_delay ){
                 last_time_printed = 0.0;
                 std::cout << "\rx: " << pos.x << " y: " << pos.y << "      " << std::flush;
             }
+
+            fuel_left -= delta_time;
         }
 
         
@@ -287,6 +240,76 @@ namespace game::bullets{
 
         return o;
 
+    }
+
+    
+
+    constexpr double clac_res = 1.0;
+    constexpr double calc_delta_time = 0.01;
+    std::vector<game::Vector2> calc_default(){
+        std::vector<game::Vector2> out;
+
+        for( double dir=clac_res/10;  dir<45.0; dir+=clac_res/10 ){
+            Vector2 pos{0,0};
+            Vector2 vel{0};
+            vel.add_angle( dir*consts::deg2rad, consts::default_bullet_velocity );
+
+            while( pos.y>=0 ){
+                move_bullet( pos, vel, calc_delta_time, consts::default_bullet_mass, consts::default_bullet_drag, consts::default_bullet_refarea );
+            }
+
+            std::cout << "alap lövedék " << dir << " szöge kiszámolva táv=" << pos.x << std::endl;
+            out.push_back( { .x=pos.x, .y=dir*consts::deg2rad } );
+        }
+
+        return out;
+    }
+
+    std::vector<game::Vector2> calc_mortar(){
+        std::vector<game::Vector2> out;
+
+        for( double dir=clac_res;  dir<90.0; dir+=clac_res ){
+            Vector2 pos{0,0};
+            Vector2 vel{0,0};
+            vel.add_angle( dir*consts::deg2rad, consts::mortar_bullet_velocity );
+
+            while( pos.y>=0 ){
+                move_bullet( pos, vel, calc_delta_time, consts::mortar_bullet_mass, consts::mortar_bullet_drag, consts::mortar_bullet_refarea );
+            }
+
+            std::cout << "mortár lövedék " << dir << " szöge kiszámolva táv=" << pos.x << std::endl;
+            out.push_back( { .x=pos.x, .y=dir*consts::deg2rad } );
+        }
+
+        return out;
+    }
+
+    std::vector<game::Vector2> calc_rocket(){
+        
+        std::vector<game::Vector2> out;
+
+        for( double dir=clac_res/10;  dir<90.0; dir+=clac_res/10 ){
+            Vector2 pos{0,0};
+            Vector2 vel{0,0};
+            vel.add_angle( dir*consts::deg2rad, consts::rocket_bullet_velocity );
+            
+            double rocket_fuel = consts::rocket_bullet_fuel_amount;
+
+            while( pos.y>=0 ){
+                double thrust = 0.0;
+                if( rocket_fuel>0.0 ){
+                    thrust = consts::rocket_bullet_rocket_thrust;
+                    rocket_fuel -= calc_delta_time;
+                }
+                
+                move_rocket( pos, vel, calc_delta_time, consts::rocket_bullet_mass, consts::rocket_bullet_drag, consts::rocket_bullet_refarea, thrust );
+            }
+
+            std::cout << "rakéta " << dir << " szöge kiszámolva táv=" << pos.x << std::endl;
+            out.push_back( { .x=pos.x, .y=dir*consts::deg2rad } );
+        }
+
+        return out;
     }
 
 

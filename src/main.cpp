@@ -1,11 +1,35 @@
 #include <iostream>
+
 #include "game.h"
+#include "ui.hpp"
 
 
 
 int main(void){
     
-    int i = game::gameloop_pvp( "p1", "p2" );
+    bool run = true;
+    while( run ){
+        auto ch = ui::menu("----------\nTANKOS IZÉ\n----------", { "pvp", "pve", "kilépés" } );
+
+        switch (ch){
+        case 0:{
+            auto player_1_name = ui::input_line( "1. játékos név: " );
+            auto player_2_name = ui::input_line( "2. játékos név: " );
+            int ret = game::gameloop_pvp( player_1_name, player_2_name );
+            ui::get_printer() << "A játék kimenetele " << ret << ui::Printer::endl;
+            break;
+        }
+
+        case 1:
+            game::gameloop_pve();
+            break;
+
+        default:
+            run = false;
+            break;
+        }
+
+    }
 
     return 0;
 }

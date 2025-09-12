@@ -1,40 +1,24 @@
+#include <map>
+#include <random>
+
 #include "ui.hpp"
 #include "game.h"
 #include "consts.h"
-#include "bullets.h"
-
-
-std::string get_weapon_name( int wt ){
-    if( wt == 0 ) return "Alap";
-    if( wt == 1 ) return "Mortár";
-    if( wt == 2 ) return "Rakéta";
-
-    return "null";
-}
-
-unsigned short get_weapon_amount( const game::Tank& tank, int wt ){
-    if( wt == 0 ) return -1;
-    if( wt == 1 ) return tank.mortar_ammo;
-    if( wt == 2 ) return tank.rocket_ammo;
-
-    return 0;
-}
-
-void weapon_amount_sub( game::Tank& tank, int wt ){
-    if( wt == 1 ) --tank.mortar_ammo;
-    if( wt == 2 ) --tank.rocket_ammo;
-
-}
+#include "objects.h"
 
 
 /// @return 0 -> miss,   1 -> hit other,   2 -> hit self
-int shoot( game::Tank& shooter, game::Tank& other, int weapon_type ){
-    if( get_weapon_amount( shooter, weapon_type ) == 0 ) return -1;
-    weapon_amount_sub( shooter, weapon_type );
+int shoot( game::Tank& shooter, game::Tank& other, int weapon_type, game::Vector2* pos=nullptr ){
+    if( weapon_type == -1 ) return -1;
+    if( shooter.weapons[weapon_type].amount == 0 ) return -1;
+    shooter.weapons[weapon_type].amount--;
 
-    auto bullet = game::bullets::get_bullet(weapon_type);
+    if( pos == nullptr ){
+        static game::Vector2 pos____;
+        return shooter.weapons[weapon_type].run( shooter, other, pos____ );
+    }
 
-    return bullet( shooter, other );
+    return shooter.weapons[weapon_type].run( shooter, other, *pos );
 }
 
 /// @param dir - 'e' -> forvard   'h' -> backward
@@ -69,10 +53,12 @@ void player_turn( game::Tank& t1, const std::string& n1, game::Tank& t2, const s
         case 0:{
             int ret = shoot( t1, t2, weapon_type );
             if( ret == 1 ){
-                ui::get_printer() << n2 << " eltalálva " << get_weapon_name( weapon_type ) << ui::Printer::endl;
+                ui::get_printer() << n2 << " eltalálva " << t1.weapons[weapon_type].name << ui::Printer::endl;
+                std::cout << (char)7 << std::flush;
                 ndone = false;
             }else if( ret > 1 ){
-                ui::get_printer() << "eltalálta önmagát " << get_weapon_name( weapon_type ) << ui::Printer::endl;
+                ui::get_printer() << "eltalálta önmagát " << t1.weapons[weapon_type].name << ui::Printer::endl;
+                std::cout << (char)7 << std::flush;
                 ndone = false;
             }else if( ret == 0 ){
                 ui::get_printer() << "nem talált el semmit" << ui::Printer::endl;
@@ -81,9 +67,10 @@ void player_turn( game::Tank& t1, const std::string& n1, game::Tank& t2, const s
 
             break;
         }case 1:{
-
-            weapon_type = ui::menu( "fegyverek", {"alap", "mortár", "rakéta"} );
-            ui::get_printer() << get_weapon_name( weapon_type ) << " kiválaszva" << ui::Printer::endl;
+            std::vector<std::string> weps;
+            for( auto& w : t1.weapons ){ weps.push_back(w.name); }
+            weapon_type = ui::menu( "fegyverek", weps );
+            ui::get_printer() << t1.weapons[weapon_type].name << " kiválaszva" << ui::Printer::endl;
 
             break;
         }case 2:{
@@ -128,28 +115,111 @@ void player_turn( game::Tank& t1, const std::string& n1, game::Tank& t2, const s
 }
 
 
+
+game::Vector2 optimal_dir( double dist, bool is_signed, std::vector<game::Vector2>& mem ){
+    if( mem.size() == 0 ) return { .x= -1, .y= 45.0 * consts::deg2rad };
+
+    double min = fabs( dist - mem[0].x );
+    double mdist = mem[0].x;
+    double angle = mem[0].y;
+    for( size_t i=1;  i<mem.size();  ++i ){
+        double d = fabs( dist - mem[i].x );
+        if( d < min ){
+            min = d;
+            mdist = mem[i].x;
+            angle = mem[i].y;
+        }
+    }
+
+    angle = ( is_signed ) ? 180-(angle*consts::rad2deg) : (angle*consts::rad2deg);
+
+    return { mdist,  angle * consts::deg2rad };
+
+}
+
+char bot_move_aim( game::Tank& t1, const game::Tank& t2, double targeted_dist ){
+    double dist = fabs( t1.pos - t2.pos );
+    double to_move = fabs( dist - targeted_dist );
+
+    char dir;
+    if( t1.pos < t2.pos ){
+        if( dist < targeted_dist ){
+            return 'h';
+        }else{
+            return 'e';
+        }
+    }else{
+        if( dist < targeted_dist ){
+            return 'e';
+        }else{
+            return 'h';
+        }
+    }
+}
+
+
+void bot_turn( game::Tank& t1, game::Tank& t2, std::vector<std::vector<game::Vector2>>& mem ){
+    ui::get_printer() << "gép köre" << ui::Printer::endl;
+
+    double dist = t2.pos - t1.pos;
+    bool sign = dist < 0;
+    dist = fabs(dist);
+
+
+    int weapon_type = 0;
+    if( dist > 3000  &&  t1.weapons[2].amount > 0 ){
+        weapon_type = 2;
+    }else if( dist > 750  &&  t1.weapons[1].amount > 0 ){
+        weapon_type = 1;
+    }
+    ui::get_printer() << t1.weapons[weapon_type].name << " kiválaszva" << ui::Printer::endl;
+
+    game::Vector2 ret = optimal_dir( dist, sign, mem[weapon_type] );
+    t1.dir = ret.y;
+    ui::get_printer() << "uj irány: " << t1.dir * consts::rad2deg << ui::Printer::endl;
+
+    dist = fabs( ret.x-dist );
+    char dir = bot_move_aim( t1, t2, ret.x );
+    move( t1, dist, dir  );
+    ui::get_printer() << dist << " mozogva " << ( dir=='e' ? "előre" : "hátra" ) << ui::Printer::endl;
+    
+
+    int rv = shoot( t1, t2, weapon_type, &ret );
+    if( rv != 0 ) std::cout << (char)7 << std::flush;
+    mem[weapon_type].push_back( { .x=fabs(t1.pos-ret.x), .y=t1.dir } );
+
+
+}
+
+
+
+
 bool is_match_ended( const game::Tank& t1, const game::Tank& t2 ){
     return t1.health <= 0  ||  t2.health <= 0;
 }
 
 void print_game_info( game::Tank& t1, const std::string& n1, game::Tank& t2, const std::string& n2 ){
-    ui::get_printer()   << n1 << ":\n\t"
-                        << "pozíció: " << t1.pos << "\n\t"
-                        << "irány: " << t1.dir * consts::rad2deg << "\n\t"
-                        << "élet: " << t1.health << "\n\t"
-                        << "üzemangyag: " << t1.fuel << "\n\t"
-                        << "mortar lövedék: " << t1.mortar_ammo
-                        << "\n\trakéta: " << t1.rocket_ammo
-                        << ui::Printer::endl;
+    ui::get_printer()   << n1
+                        << ":\n\tpozíció: " << t1.pos
+                        << "\n\tirány: " << t1.dir * consts::rad2deg
+                        << "\n\télet: " << t1.health
+                        << "\n\tüzemangyag: " << t1.fuel;
+    for( auto& w : t1.weapons ){
+        ui::get_printer() << "\n\t" << w.name << ": " << w.amount;
+    }
+    ui::get_printer() << '\n' << ui::Printer::endl;
     
-    ui::get_printer()   << n2 << ":\n\t"
-                        << "pozíció: " << t2.pos << "\n\t"
-                        << "irány: " << t2.dir * consts::rad2deg << "\n\t"
-                        << "élet: " << t2.health << "\n\t"
-                        << "üzemangyag: " << t2.fuel << "\n\t"
-                        << "mortar lövedék: " << t2.mortar_ammo 
-                        << "\n\trakéta: " << t2.rocket_ammo
-                        << ui::Printer::endl;
+
+    ui::get_printer()   << n2
+                        << ":\n\tpozíció: " << t2.pos
+                        << "\n\tirány: " << t2.dir * consts::rad2deg
+                        << "\n\télet: " << t2.health
+                        << "\n\tüzemangyag: " << t2.fuel;
+    for( auto& w : t2.weapons ){
+        ui::get_printer() << "\n\t" << w.name << ": " << w.amount;
+    }
+    ui::get_printer() << '\n' << ui::Printer::endl;
+    
 }
 
 
@@ -184,8 +254,46 @@ namespace game{
 
     }
 
-    int gameloop_pvp(){
+    int gameloop_pve(){
+
+        auto tank1 = Tank::create(0, 0);
+        auto tank2 = Tank::create( 1000, 180*consts::deg2rad );
+        std::vector<std::vector<Vector2>> ai_knowledge = {
+            calc_default(),
+            calc_mortar(),
+            calc_rocket()
+        };
+
+        /*int ___DDD = 0;
+        for( auto& l : ai_knowledge ){
+            for( auto& a : l ){
+                std::cout << "(x: " << a.x << ", y: " << a.y << ")\n"; 
+            }
+            std::cout << ___DDD++ << "\n";
+        }*/  // for later debugging
+
+        size_t round_idx = 1;
+        bool run = true;
+        while (run){
+            ui::get_printer() << "\n\n\n\n\n\n\n\n\n\n" << round_idx << "th round" << ui::Printer::endl;
+
+            print_game_info(tank1, "játékos", tank2, "gép");
+            player_turn( tank1, "játékos", tank2, "gép" );
+            ui::get_printer().clear();
+
+            ui::get_printer() << "\n\n\n" << ui::Printer::endl;
+
+            print_game_info(tank1, "játékos", tank2, "gép");
+            bot_turn( tank2, tank1, ai_knowledge );
+            ui::get_printer().clear();
+
+            run = !is_match_ended( tank1, tank2 );
+
+            ++round_idx;
+        }
+ 
         return 0;
+
     }
 
 }
