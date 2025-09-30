@@ -9,7 +9,7 @@ int main(void){
     
     bool run = true;
     while( run ){
-        auto ch = ui::menu("----------\nTANKOS IZÉ\n----------", { "pvp", "pve", "kilépés" } );
+        auto ch = ui::menu("----------\nTANKOS IZÉ\n----------", { "pvp", "pve", "settings", "kilépés" } );
 
         switch (ch){
         case 0:{
@@ -22,6 +22,10 @@ int main(void){
 
         case 1:
             game::gameloop_pve();
+            break;
+
+        case 2:
+            game::settings();
             break;
 
         default:

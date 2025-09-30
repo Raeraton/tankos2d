@@ -7,6 +7,33 @@
 #include "objects.h"
 
 
+
+double ai_spread_in_degree = 0.5;
+void game::settings(){
+
+    bool not_done = true;
+    while( not_done ){
+
+        auto option = ui::menu( "Settings", { "AI aim spread", "done" } );
+
+        switch( option ){
+        case 0:
+
+            ai_spread_in_degree = ui::input<double>("Enter new value (in degree): ");
+            std::cout << "AI aim spread: " << ai_spread_in_degree << '\n';
+            break;
+        
+        default:
+            not_done = false;
+            break;
+        }
+
+    }
+
+}
+
+
+
 /// @return 0 -> miss,   1 -> hit other,   2 -> hit self
 int shoot( game::Tank& shooter, game::Tank& other, int weapon_type, game::Vector2* pos=nullptr ){
     if( weapon_type == -1 ) return -1;
@@ -141,14 +168,11 @@ game::Vector2 optimal_dir( double dist, bool is_signed, std::vector<game::Vector
 double get_spread( int weapon_type ){
     static std::random_device rd;
     static std::mt19937 mt{rd()};
-    static std::uniform_real_distribution<double> default_dst( 0.9, 1.1 );
-    static std::uniform_real_distribution<double> mortar_dst( 0.95, 1.05 );
-    static std::uniform_real_distribution<double> rocket_dst( 0.99, 1.01 );
+    
+    std::uniform_real_distribution<double> dst(  -1*ai_spread_in_degree, ai_spread_in_degree );
+    
+    return dst(mt) * consts::deg2rad;
 
-    if( weapon_type == 0 ) return default_dst(mt);
-    if( weapon_type == 1 ) return mortar_dst(mt);
-    if( weapon_type == 2 ) return rocket_dst(mt);
-    return 1.0;
 }
 
 char bot_move_aim( game::Tank& t1, const game::Tank& t2, double targeted_dist ){
@@ -189,7 +213,7 @@ void bot_turn( game::Tank& t1, game::Tank& t2, std::vector<std::vector<game::Vec
     ui::get_printer() << t1.weapons[weapon_type].name << " kiválaszva" << ui::Printer::endl;
 
     game::Vector2 ret = optimal_dir( dist, sign, mem[weapon_type] );
-    t1.dir = ret.y * get_spread( weapon_type );
+    t1.dir = ret.y + get_spread( weapon_type );
     ui::get_printer() << "uj irány: " << t1.dir * consts::rad2deg << ui::Printer::endl;
 
     dist = fabs( ret.x-dist );
