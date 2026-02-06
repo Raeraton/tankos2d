@@ -60,7 +60,7 @@ namespace game{
 
 
     
-    int default_bullet( game::Tank& shooter, game::Tank& other, Vector2& pos ){
+    int default_bullet( game::Tank& shooter, game::Tank& other, Vector2& pos, double time_speed ){
         pos = { .x=shooter.pos, .y=0 };
         pos.add_angle( shooter.dir, consts::tank_radius + 0.1 );
         Vector2 vel{ 0 };
@@ -76,9 +76,9 @@ namespace game{
                 tp = now;
             }
 
-            move_bullet( pos, vel, delta_time, consts::default_bullet_mass, consts::default_bullet_drag, consts::default_bullet_refarea );
+            move_bullet( pos, vel, delta_time*time_speed, consts::default_bullet_mass, consts::default_bullet_drag, consts::default_bullet_refarea );
 
-            last_time_printed += delta_time;
+            last_time_printed += delta_time*time_speed;
             if( last_time_printed >= consts::print_delay ){
                 last_time_printed = 0.0;
                 std::cout << "\rx: " << pos.x << " y: " << pos.y << "      " << std::flush;
@@ -109,7 +109,7 @@ namespace game{
 
     }
 
-    int mortar_bullet( game::Tank& shooter, game::Tank& other, Vector2& pos ){
+    int mortar_bullet( game::Tank& shooter, game::Tank& other, Vector2& pos, double time_speed ){
         pos = { .x=shooter.pos, .y=0 };
         pos.add_angle( shooter.dir, consts::tank_radius + 0.1 );
         Vector2 vel{ 0 };
@@ -125,9 +125,9 @@ namespace game{
                 tp = now;
             }
 
-            move_bullet( pos, vel, delta_time, consts::mortar_bullet_mass, consts::mortar_bullet_drag, consts::mortar_bullet_refarea );
+            move_bullet( pos, vel, delta_time*time_speed, consts::mortar_bullet_mass, consts::mortar_bullet_drag, consts::mortar_bullet_refarea );
 
-            last_time_printed += delta_time;
+            last_time_printed += delta_time*time_speed;
             if( last_time_printed >= consts::print_delay ){
                 last_time_printed = 0.0;
                 std::cout << "\rx: " << pos.x << " y: " << pos.y << "      " << std::flush;
@@ -173,7 +173,7 @@ namespace game{
 
     }
     
-    int rocket_bullet( game::Tank& shooter, game::Tank& other, Vector2& pos ){
+    int rocket_bullet( game::Tank& shooter, game::Tank& other, Vector2& pos, double time_speed ){
         pos = { .x=shooter.pos, .y=0 };
         pos.add_angle( shooter.dir, consts::tank_radius + 0.1 );
         Vector2 vel{ 0 };
@@ -192,15 +192,15 @@ namespace game{
 
 
             double thrust = (fuel_left > 0) ? consts::rocket_bullet_rocket_thrust : 0.0;
-            move_rocket( pos, vel, delta_time, consts::rocket_bullet_mass, consts::rocket_bullet_drag, consts::rocket_bullet_refarea, thrust );
+            move_rocket( pos, vel, delta_time*time_speed, consts::rocket_bullet_mass, consts::rocket_bullet_drag, consts::rocket_bullet_refarea, thrust );
 
-            last_time_printed += delta_time;
+            last_time_printed += delta_time*time_speed;
             if( last_time_printed >= consts::print_delay ){
                 last_time_printed = 0.0;
                 std::cout << "\rx: " << pos.x << " y: " << pos.y << "      " << std::flush;
             }
 
-            fuel_left -= delta_time;
+            fuel_left -= delta_time*time_speed;
         }
 
         

@@ -9,12 +9,13 @@
 
 
 double ai_spread_in_degree = 0.5;
+double time_speed = 1.0;
 void game::settings(){
 
     bool not_done = true;
     while( not_done ){
 
-        auto option = ui::menu( "Settings", { "AI aim spread", "done" } );
+        auto option = ui::menu( "Settings", { "AI aim spread", "Sim speed", "done" } );
 
         switch( option ){
         case 0:
@@ -23,6 +24,12 @@ void game::settings(){
             std::cout << "AI aim spread: " << ai_spread_in_degree << '\n';
             break;
         
+        case 1:
+
+            time_speed = ui::input<double>("Enter new value: ");
+            std::cout << "Simulation speed: " << time_speed << '\n';
+            break;
+
         default:
             not_done = false;
             break;
@@ -42,10 +49,10 @@ int shoot( game::Tank& shooter, game::Tank& other, int weapon_type, game::Vector
 
     if( pos == nullptr ){
         static game::Vector2 pos____;
-        return shooter.weapons[weapon_type].run( shooter, other, pos____ );
+        return shooter.weapons[weapon_type].run( shooter, other, pos____, time_speed );
     }
 
-    return shooter.weapons[weapon_type].run( shooter, other, *pos );
+    return shooter.weapons[weapon_type].run( shooter, other, *pos, time_speed );
 }
 
 /// @param dir - 'e' -> forvard   'h' -> backward

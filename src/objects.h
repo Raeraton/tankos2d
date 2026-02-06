@@ -12,9 +12,9 @@ namespace game{
     
 
     // pos is an output
-    int default_bullet( game::Tank& shooter, game::Tank& other, Vector2& pos );
-    int mortar_bullet( game::Tank& shooter, game::Tank& other, Vector2& pos );
-    int rocket_bullet( game::Tank& shooter, game::Tank& other, Vector2& pos );
+    int default_bullet( game::Tank& shooter, game::Tank& other, Vector2& pos, double time_speed );
+    int mortar_bullet( game::Tank& shooter, game::Tank& other, Vector2& pos, double time_speed );
+    int rocket_bullet( game::Tank& shooter, game::Tank& other, Vector2& pos, double time_speed );
 
         
     std::vector<game::Vector2> calc_default();
@@ -25,7 +25,7 @@ namespace game{
     struct Weapon{
         std::string name;
         unsigned short amount;
-        int (*run)( Tank& shooter, Tank& other, Vector2&);
+        int (*run)( Tank& shooter, Tank& other, Vector2&, double);
     };
 
 
